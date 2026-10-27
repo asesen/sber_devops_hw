@@ -30,3 +30,10 @@ Date: Tue, 27 Oct 2026 17:58:01 GMT
 Content-Type: application/json
 Content-Length: 15
 ```
+
+Выгрузка в registry
+
+```powershell
+docker login
+.\build-and-push.ps1 -Image docker.io/<логин>/docker1-health:1.0.0
+```
