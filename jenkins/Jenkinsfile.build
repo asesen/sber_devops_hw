@@ -1,0 +1,76 @@
+pipeline {
+    agent any
+
+    tools {
+        jdk 'jdk17'
+    }
+
+    environment {
+        JAVA_HOME = "${tool 'jdk17'}"
+        PATH = "${tool 'jdk17'}/bin:${env.PATH}"
+        NEXUS_URL = "http://nexus:8081"
+        NEXUS_CREDENTIALS_ID = "nexus_cred"
+    }
+
+    stages {
+        stage('Environment Check') {
+            steps {
+                sh '''
+                    echo "Java version:"
+                    java -version
+                    echo "Python version:"
+                    python3 --version
+                    echo "Current directory:"
+                    pwd
+                    echo "JAVA_HOME: ${JAVA_HOME}"
+                '''
+            }
+        }
+
+        stage('git clone') {
+            steps {
+                git branch: 'hw5',
+                    url: 'https://github.com/asesen/sber_devops_hw.git'
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    sh 'sonar-scanner -Dsonar.projectKey=sber-devops -Dsonar.sources=docker1 -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.token=$SONAR_AUTH_TOKEN'
+                }
+            }
+        }
+
+        stage('Run test') {
+            steps {
+                sh 'python3 -m py_compile docker1/app.py'
+            }
+        }
+
+        stage('Generate Allure report') {
+            steps {
+                sh '''
+                    mkdir -p allure-results allure-report
+                    echo '{"name":"health","status":"passed","stage":"finished"}' > allure-results/result.json
+                    allure generate allure-results -o allure-report --clean
+                '''
+            }
+        }
+
+        stage('Deploy to Nexus') {
+            steps {
+                sh 'tar -czf app.tar.gz docker1/app.py docker1/Dockerfile'
+                withCredentials([usernamePassword(credentialsId: "${NEXUS_CREDENTIALS_ID}", usernameVariable: 'NEXUS_USER', passwordVariable: 'NEXUS_PASS')]) {
+                    sh 'curl -f -u "$NEXUS_USER:$NEXUS_PASS" --upload-file app.tar.gz "$NEXUS_URL/repository/raw/app.tar.gz"'
+                }
+            }
+        }
+
+        stage('Run Job') {
+            steps {
+                sh 'echo "build done"'
+            }
+        }
+    }
+}

@@ -1,0 +1,13 @@
+- name: start lab app on the host
+  hosts: local
+  connection: local
+  tasks:
+    - name: env file for postgres
+      copy:
+        src: "{{ playbook_dir }}/../docker2/.env.example"
+        dest: "{{ playbook_dir }}/../docker2/.env"
+
+    - name: start compose stack
+      command: docker compose up -d
+      args:
+        chdir: "{{ playbook_dir }}/../docker2"

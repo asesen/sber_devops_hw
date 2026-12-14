@@ -1,0 +1,33 @@
+pipeline {
+    agent any
+
+    environment {
+        NEXUS_URL = "http://nexus:8081"
+        NEXUS_CREDENTIALS_ID = "nexus_cred"
+    }
+
+    stages {
+        stage('Git clone ansible') {
+            steps {
+                git branch: 'hw5',
+                    url: 'https://github.com/asesen/sber_devops_hw.git'
+            }
+        }
+
+        stage('Download from Nexus') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: "${NEXUS_CREDENTIALS_ID}", usernameVariable: 'NEXUS_USER', passwordVariable: 'NEXUS_PASS')]) {
+                    sh 'curl -f -u "$NEXUS_USER:$NEXUS_PASS" -o app.tar.gz "$NEXUS_URL/repository/raw/app.tar.gz"'
+                }
+                // архив кладётся поверх clone: docker1/app.py и Dockerfile берутся из Nexus, не из git
+                sh 'tar -xzf app.tar.gz'
+            }
+        }
+
+        stage('Run ansible') {
+            steps {
+                sh 'ansible-playbook -i ansible/inventory.ini ansible/playbook.yml'
+            }
+        }
+    }
+}
